@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HVAC Noise Criterion (NC) Live Field Analyzer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #1e293b; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col relative">
+
+    <div id="addRoomModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl w-full max-w-lg overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-800 flex justify-between items-center bg-slate-800/50">
+                <h3 class="text-sm font-bold text-white uppercase tracking-wider">Add New Room Data</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-white transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <form id="addRoomForm" onsubmit="handleAddNewRoom(event)" class="p-6 space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Floor</label>
+                        <input type="text" id="newFloor" required class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Room Code</label>
+                        <input type="text" id="newCode" required class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Room Name</label>
+                    <input type="text" id="newName" required class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Department</label>
+                    <input type="text" id="newDept" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">AHU Config Name</label>
+                        <input type="text" id="newAhu" placeholder="e.g. AHU-L1-01" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">AHU Status (%)</label>
+                        <input type="number" id="newAhuStatus" min="0" max="100" value="100" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">EAF Config Name</label>
+                        <input type="text" id="newEaf" placeholder="e.g. EAF-L1-01" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">EAF Status (%)</label>
+                        <input type="number" id="newEafStatus" min="0" max="100" value="100" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Target NC Requirement</label>
+                    <input type="number" id="newTarget" required value="40" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+                </div>
+                <div class="pt-4 border-t border-slate-800 flex justify-end gap-3">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white bg-slate-800 rounded-md transition-colors">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-sky-600 hover:bg-sky-500 rounded-md shadow-lg shadow-sky-900/50 transition-colors">Add Room</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <header class="bg-slate-900 border-b border-slate-800 px-6 py-4 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-40 shadow-xl">
+        <div class="flex items-center gap-3">
+            <div class="p-2 bg-sky-600 rounded-lg text-white shadow-md shadow-sky-900/30">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 002 2h2a2 2 0 002-2" /></svg>
+            </div>
+            <div>
+                <h1 class="text-base font-bold tracking-tight text-white">HVAC Field Measurement Analyzer</h1>
+                <p class="text-xs text-slate-400">Project data auto-synced with Google Sheets</p>
+            </div>
+        </div>
+        
+        <div class="flex flex-wrap items-center gap-4">
+            <button onclick="openModal()" class="px-3 py-1.5 text-xs font-bold bg-slate-800 text-sky-400 hover:text-sky-300 border border-slate-700 rounded-md transition-colors flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                Add Row
+            </button>
+            <button onclick="syncToSheets()" id="syncBtn" class="px-3 py-1.5 text-xs font-bold bg-emerald-900/50 text-emerald-400 hover:bg-emerald-900/80 border border-emerald-800 rounded-md transition-all flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                Saved to Sheets
+            </button>
+            <div class="h-6 w-px bg-slate-800 mx-2"></div>
+            <input type="text" id="globalSearch" placeholder="Search parameters..." class="px-3 py-1.5 text-xs bg-slate-950 border border-slate-700 rounded-md focus:outline-none focus:border-sky-500 text-slate-200 placeholder-slate-500 w-48 transition-all" oninput="renderTable()">
+            <select id="floorFilter" class="px-3 py-1.5 text-xs bg-slate-950 border border-slate-700 rounded-md focus:outline-none focus:border-sky-500 text-slate-200" onchange="renderTable()">
+                <option value="">All Floors</option>
+            </select>
+        </div>
+    </header>
+
+    <main class="flex-1 p-6 max-w-[1800px] w-full mx-auto grid grid-cols-1 xl:grid-cols-12 gap-6">
+        
+        <section class="xl:col-span-7 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl flex flex-col overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-800 bg-slate-900/50 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-xs font-bold tracking-wider uppercase text-slate-400">Project Data Grid</h2>
+                    <span id="recordCount" class="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full font-mono">0 Items Loaded</span>
+                </div>
+            </div>
+            
+            <div class="flex-1 overflow-x-auto overflow-y-auto custom-scrollbar max-h-[76vh]">
+                <table class="w-full text-left border-collapse min-w-[1150px]">
+                    <thead class="sticky top-0 bg-slate-900 z-10 shadow-md">
+                        <tr class="border-b border-slate-800 text-[10px] font-bold tracking-wider uppercase text-slate-400 bg-slate-950">
+                            <th class="py-3 px-3 text-center w-12">Item</th>
+                            <th class="py-3 px-2 w-14">Floor</th>
+                            <th class="py-3 px-3 w-24">Room Code</th>
+                            <th class="py-3 px-3 w-52">Room Name / Department</th>
+                            <th class="py-3 px-3 w-44">Equipment Config / Output Status</th>
+                            <th class="py-3 px-2 text-center w-14">Target</th>
+                            <th class="py-3 px-2 text-center text-blue-400 border-l border-slate-800 w-16">BG NC</th>
+                            <th class="py-3 px-2 text-center text-amber-400 border-l border-slate-800 w-16">AHU NC</th>
+                            <th class="py-3 px-2 text-center text-indigo-400 border-l border-slate-800 w-16">EAF NC</th>
+                            <th class="py-3 px-3 text-center text-emerald-400 border-l border-slate-800 w-24">Both ON NC</th>
+                        </tr>
+                    </thead>
+                    <tbody id="scheduleTableBody" class="divide-y divide-slate-800/50 text-[11px] text-slate-300">
+                        <tr>
+                            <td colspan="10" class="py-12 text-center text-slate-500 italic">Initializing data...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="xl:col-span-5 flex flex-col h-full min-h-[500px]">
+            <div id="inspectorCard" class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-2xl flex flex-col h-full relative overflow-hidden">
+                
+                <div id="inspectorEmptyState" class="my-auto text-center py-24 text-slate-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 mx-auto mb-3 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" /></svg>
+                    <p class="text-xs font-medium">No Room Selected</p>
+                    <p class="text-[11px] text-slate-600 mt-1 max-w-xs mx-auto">Select any valid line row in your table array to activate your live entry panels.</p>
+                </div>
+
+                <div id="inspectorContent" class="hidden flex flex-col h-full justify-between space-y-4">
+                    <div class="border-b border-slate-800 pb-3">
+                        <div class="flex items-center justify-between">
+                            <span id="inspectFloorRoom" class="text-[10px] font-bold text-sky-400 uppercase tracking-wider"></span>
+                            <div class="flex items-center gap-2.5">
+                                <button onclick="deleteSelectedRoom()" class="text-slate-500 hover:text-rose-400 transition-colors p-1 rounded hover:bg-rose-950/30" title="Delete this row record entirely">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                </button>
+                                <span id="inspectStatusBadge" class="px-2 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-widest"></span>
+                            </div>
+                        </div>
+                        <h3 id="inspectRoomName" class="text-sm font-bold text-white mt-1 truncate"></h3>
+                        <p id="inspectDept" class="text-[11px] text-slate-400 truncate"></p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-xs">
+                        <div>
+                            <label class="block text-[9px] uppercase text-amber-400 font-bold mb-1">AHU Operational Status (%)</label>
+                            <input type="number" id="inspectAhuStatus" min="0" max="100" class="w-full bg-slate-900 border border-slate-700 rounded p-1 text-xs text-white focus:border-amber-500 focus:outline-none font-mono" oninput="updateStatusField('ahuStatus', this.value)">
+                        </div>
+                        <div>
+                            <label class="block text-[9px] uppercase text-indigo-400 font-bold mb-1">EAF Operational Status (%)</label>
+                            <input type="number" id="inspectEafStatus" min="0" max="100" class="w-full bg-slate-900 border border-slate-700 rounded p-1 text-xs text-white focus:border-indigo-500 focus:outline-none font-mono" oninput="updateStatusField('eafStatus', this.value)">
+                        </div>
+                    </div>
+
+                    <div class="space-y-3.5 overflow-y-auto custom-scrollbar max-h-[46vh] pr-1">
+                        <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label class="text-[10px] font-bold tracking-wider uppercase text-blue-400">1. Background Noise Spectrum (dB)</label>
+                                <div class="flex items-center gap-2">
+                                    <button onclick="clearSpectrum('bg')" class="text-[9px] font-bold bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-rose-400 border border-slate-700 px-1.5 py-0.5 rounded transition-colors uppercase tracking-wide">Clear</button>
+                                    <span id="calcBgNC" class="text-[11px] font-bold font-mono text-blue-300 bg-blue-950 px-1.5 py-0.5 rounded border border-blue-900">NC --</span>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-4 gap-1.5" id="bgInputsContainer"></div>
+                        </div>
+
+                        <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label class="text-[10px] font-bold tracking-wider uppercase text-amber-400">2. Only AHU On Noise Spectrum (dB)</label>
+                                <div class="flex items-center gap-2">
+                                    <button onclick="clearSpectrum('ahu')" class="text-[9px] font-bold bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-rose-400 border border-slate-700 px-1.5 py-0.5 rounded transition-colors uppercase tracking-wide">Clear</button>
+                                    <span id="calcAhuNC" class="text-[11px] font-bold font-mono text-amber-300 bg-amber-950 px-1.5 py-0.5 rounded border border-amber-900">NC --</span>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-4 gap-1.5" id="ahuInputsContainer"></div>
+                        </div>
+
+                        <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label class="text-[10px] font-bold tracking-wider uppercase text-indigo-400">3. Only EAF On Noise Spectrum (dB)</label>
+                                <div class="flex items-center gap-2">
+                                    <button onclick="clearSpectrum('eaf')" class="text-[9px] font-bold bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-rose-400 border border-slate-700 px-1.5 py-0.5 rounded transition-colors uppercase tracking-wide">Clear</button>
+                                    <span id="calcEafNC" class="text-[11px] font-bold font-mono text-indigo-300 bg-indigo-950 px-1.5 py-0.5 rounded border border-indigo-900">NC --</span>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-4 gap-1.5" id="eafInputsContainer"></div>
+                        </div>
+
+                        <div class="bg-slate-950 p-2.5 rounded-lg border border-emerald-800/60 shadow-md shadow-emerald-950/20">
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label class="text-[10px] font-bold tracking-wider uppercase text-emerald-400 flex items-center gap-1">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                                    4. Both AHU & EAF On Field Measurement (dB)
+                                </label>
+                                <button onclick="clearSpectrum('both')" class="text-[9px] font-bold bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-rose-400 border border-slate-700 px-1.5 py-0.5 rounded transition-colors uppercase tracking-wide">Clear</button>
+                            </div>
+                            <div class="grid grid-cols-4 gap-1.5" id="bothInputsContainer"></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 mt-auto space-y-3 shadow-inner">
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-slate-400 font-medium">Target Criterion Threshold Limit:</span>
+                            <span id="inspectTargetOut" class="font-bold font-mono text-white bg-slate-800 px-2 py-0.5 rounded">NC --</span>
+                        </div>
+                        <div class="h-px bg-slate-800"></div>
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <span class="text-xs font-bold text-slate-300 block">Measured Both On NC Level Rating</span>
+                                <span class="text-[10px] text-slate-500 block italic">Evaluated directly from field data input matrix #4</span>
+                            </div>
+                            <div class="text-right">
+                                <span id="inspectCombinedOut" class="text-2xl font-black text-emerald-400 tracking-tight font-mono">NC --</span>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // ==========================================
+        // TARGET DEPLOYED INTEGRATION LINK SETTINGS
+        // ==========================================
+        const GOOGLE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwRSNLGvMHdInLaC7DlKR2edK9RfyTWFsKZi7MpjWAYSXbDT95tD34yARY-KkzaSekR/exec";
+
+        const OCTAVE_BANDS = [63, 125, 250, 500, 1000, 2000, 4000, 8000];
+
+        const NC_CURVES_DB = {
+            15: [47, 36, 29, 24, 22, 20, 17, 14], 20: [51, 40, 33, 28, 26, 24, 22, 19],
+            25: [54, 44, 37, 33, 31, 29, 27, 24], 30: [57, 48, 41, 38, 35, 34, 32, 29],
+            35: [60, 52, 45, 42, 40, 38, 36, 34], 40: [64, 57, 50, 47, 45, 43, 41, 39],
+            45: [67, 60, 54, 51, 49, 48, 46, 44], 50: [71, 64, 58, 56, 54, 53, 51, 49],
+            55: [74, 67, 62, 60, 58, 57, 55, 53], 60: [77, 71, 67, 65, 63, 62, 60, 58],
+            65: [80, 75, 71, 69, 68, 67, 65, 63], 70: [83, 79, 75, 74, 73, 72, 70, 68]
+        };
+
+        let dataset = [];
+        let selectedRoomId = null;
+        let syncTimeout = null;
+
+        function triggerBackgroundAutoSync() {
+            const btn = document.getElementById("syncBtn");
+            btn.innerHTML = `<svg class="animate-spin -ml-1 mr-2 h-3.5 w-3.5 text-amber-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Queueing...`;
+            
+            clearTimeout(syncTimeout);
+            syncTimeout = setTimeout(() => { syncToSheets(true); }, 1000);
+        }
+
+        function deleteSelectedRoom() {
+            if (!selectedRoomId) return;
+            const targetRoom = dataset.find(r => r.id === selectedRoomId);
+            const confirmationName = targetRoom ? `Room Code [${targetRoom.roomCode}]` : "this record row";
+            
+            if (confirm(`Warning: Are you sure you want to permanently delete ${confirmationName}? This will instantly wipe it from Google Sheets.`)) {
+                dataset = dataset.filter(r => r.id !== selectedRoomId);
+                selectedRoomId = null;
+                
+                document.getElementById("inspectorEmptyState").classList.remove("hidden");
+                document.getElementById("inspectorContent").classList.add("hidden");
+                
+                updateFloorFilter();
+                renderTable();
+                triggerBackgroundAutoSync();
+            }
+        }
+
+        async function fetchInitialData() {
+            const tbody = document.getElementById("scheduleTableBody");
+            tbody.innerHTML = `<tr><td colspan="10" class="py-12 text-center text-sky-400 font-bold animate-pulse">Retrieving Cloud Database...</td></tr>`;
+            
+            try {
+                const response = await fetch(GOOGLE_WEB_APP_URL);
+                const result = await response.json();
+                
+                if (result.status === "success" && result.data && result.data.length > 0) {
+                    dataset = result.data;
+                } else {
+                    dataset = [];
+                }
+            } catch (error) {
+                console.error("Cloud connectivity pipeline down:", error);
+                tbody.innerHTML = `<tr><td colspan="10" class="py-4 text-center text-rose-400">Cloud disconnected. Running in offline sandbox fallback.</td></tr>`;
+                dataset = [];
+            }
+
+            updateFloorFilter();
+            selectedRoomId = null;
+            document.getElementById("inspectorEmptyState").classList.remove("hidden");
+            document.getElementById("inspectorContent").classList.add("hidden");
+            renderTable();
+        }
+
+        function updateFloorFilter() {
+            const filter = document.getElementById("floorFilter");
+            const currentVal = filter.value;
+            let floorsFound = new Set(dataset.map(d => d.floor).filter(Boolean));
+            
+            filter.innerHTML = '<option value="">All Floors</option>';
+            Array.from(floorsFound).sort().forEach(f => {
+                filter.innerHTML += `<option value="${f}">Floor ${f}</option>`;
+            });
+            filter.value = currentVal;
+        }
+
+        function calculateNCOfSpectrum(spectrumArray) {
+            if (!spectrumArray || spectrumArray.every(v => v === 0 || !v)) return 0;
+            let maximumIntersectsNC = 0;
+            const curveKeys = Object.keys(NC_CURVES_DB).map(Number).sort((a, b) => a - b);
+            
+            for (let b = 0; b < OCTAVE_BANDS.length; b++) {
+                const dbValue = spectrumArray[b] || 0;
+                if (dbValue <= 0) continue;
+
+                let bandNC = 0;
+                if (dbValue <= NC_CURVES_DB[curveKeys[0]][b]) {
+                    bandNC = curveKeys[0] - (NC_CURVES_DB[curveKeys[0]][b] - dbValue);
+                } else if (dbValue >= NC_CURVES_DB[curveKeys[curveKeys.length - 1]][b]) {
+                    bandNC = curveKeys[curveKeys.length - 1] + (dbValue - NC_CURVES_DB[curveKeys[curveKeys.length - 1]][b]);
+                } else {
+                    for (let i = 0; i < curveKeys.length - 1; i++) {
+                        let lowerNC = curveKeys[i];
+                        let upperNC = curveKeys[i+1];
+                        let lowerDB = NC_CURVES_DB[lowerNC][b];
+                        let upperDB = NC_CURVES_DB[upperNC][b];
+                        
+                        if (dbValue >= lowerDB && dbValue <= upperDB) {
+                            bandNC = lowerNC + ((dbValue - lowerDB) / (upperDB - lowerDB)) * (upperNC - lowerNC);
+                            break;
+                        }
+                    }
+                }
+                if (bandNC > maximumIntersectsNC) maximumIntersectsNC = bandNC;
+            }
+            return Math.round(maximumIntersectsNC);
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById("scheduleTableBody");
+            const searchVal = document.getElementById("globalSearch").value.toLowerCase();
+            const floorVal = document.getElementById("floorFilter").value;
+            
+            tbody.innerHTML = "";
+            
+            if(dataset.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="10" class="py-12 text-center text-slate-500 italic">Database is empty. Click "Add Row" to enter parameters.</td></tr>`;
+                document.getElementById("recordCount").innerText = "0 Items Loaded";
+                return;
+            }
+
+            let recordsChecked = 0;
+
+            dataset.forEach((room) => {
+                const matchSearch = !searchVal || 
+                    room.roomCode.toLowerCase().includes(searchVal) ||
+                    room.roomName.toLowerCase().includes(searchVal) ||
+                    room.department.toLowerCase().includes(searchVal);
+                
+                const matchFloor = !floorVal || room.floor === floorVal;
+
+                if (!matchSearch || !matchFloor) return;
+                recordsChecked++;
+                
+                const bgNC = calculateNCOfSpectrum(room.bg);
+                const ahuNC = calculateNCOfSpectrum(room.ahu);
+                const eafNC = calculateNCOfSpectrum(room.eaf);
+                const bothNC = calculateNCOfSpectrum(room.both);
+                const isPassing = bothNC > 0 ? (bothNC <= room.ncRequirement) : true;
+
+                const tr = document.createElement("tr");
+                tr.className = `hover:bg-slate-800/50 cursor-pointer border-b border-slate-800/40 transition-colors ${selectedRoomId === room.id ? 'bg-slate-800 font-medium text-white' : ''}`;
+                tr.onclick = () => selectRoom(room.id);
+
+                const displayAhuStatus = room.ahuStatus !== undefined && room.ahuStatus !== "" ? room.ahuStatus : 100;
+                const displayEafStatus = room.eafStatus !== undefined && room.eafStatus !== "" ? room.eafStatus : 100;
+
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3 text-center text-slate-500 font-mono">${room.id}</td>
+                    <td class="py-2.5 px-2 text-slate-400 font-bold">${room.floor}</td>
+                    <td class="py-2.5 px-3 text-sky-400 font-mono tracking-tight">${room.roomCode}</td>
+                    <td class="py-2.5 px-3 max-w-xs truncate">
+                        <div class="font-medium text-slate-200 truncate">${room.roomName || '—'}</div>
+                        <div class="text-[9px] text-slate-500 tracking-wide">${room.department || '—'}</div>
+                    </td>
+                    <td class="py-2.5 px-3 text-slate-400">
+                        <div class="flex flex-col gap-0.5 text-[10px]">
+                            ${room.ahuName ? `<span><b class="text-[9px] text-amber-500 font-mono">AHU:</b> ${room.ahuName} <span class="text-slate-500">@</span> <b class="text-amber-400 font-mono">${displayAhuStatus}%</b></span>` : ''}
+                            ${room.eafName && room.eafName !== 'NA' ? `<span><b class="text-[9px] text-indigo-500 font-mono">EAF:</b> ${room.eafName} <span class="text-slate-500">@</span> <b class="text-indigo-400 font-mono">${displayEafStatus}%</b></span>` : ''}
+                        </div>
+                    </td>
+                    <td class="py-2.5 px-2 text-center font-bold text-slate-400 font-mono">NC ${room.ncRequirement}</td>
+                    <td class="py-2.5 px-2 text-center bg-blue-950/10 font-mono text-slate-400 border-l border-slate-800/60">${bgNC || '--'}</td>
+                    <td class="py-2.5 px-2 text-center bg-amber-950/10 font-mono text-slate-400 border-l border-slate-800/60">${ahuNC || '--'}</td>
+                    <td class="py-2.5 px-2 text-center bg-indigo-950/10 font-mono text-slate-400 border-l border-slate-800/60">${eafNC || '--'}</td>
+                    <td class="py-2.5 px-3 text-center border-l border-r border-slate-800 font-mono font-black ${bothNC === 0 ? 'text-slate-500 bg-slate-950/20' : isPassing ? 'text-emerald-400 bg-emerald-950/10' : 'text-rose-400 bg-rose-950/20'}">
+                        NC ${bothNC || '--'}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById("recordCount").innerText = `${recordsChecked} Rows Active`;
+        }
+
+        function selectRoom(id) {
+            selectedRoomId = id;
+            const room = dataset.find(r => r.id === id);
+            
+            document.getElementById("inspectorEmptyState").classList.add("hidden");
+            document.getElementById("inspectorContent").classList.remove("hidden");
+
+            document.getElementById("inspectFloorRoom").innerText = `Item ${room.id} • ${room.floor || 'No Floor'} • ${room.roomCode || 'No Code'}`;
+            document.getElementById("inspectRoomName").innerText = room.roomName || 'Unnamed Room Space';
+            document.getElementById("inspectDept").innerText = room.department || 'No Specified Department';
+            document.getElementById("inspectTargetOut").innerText = `NC ${room.ncRequirement}`;
+
+            // Populate custom active percentages fields
+            document.getElementById("inspectAhuStatus").value = room.ahuStatus !== undefined ? room.ahuStatus : "";
+            document.getElementById("inspectEafStatus").value = room.eafStatus !== undefined ? room.eafStatus : "";
+
+            buildSpectrumInputs("bgInputsContainer", 'bg', room.bg);
+            buildSpectrumInputs("ahuInputsContainer", 'ahu', room.ahu);
+            buildSpectrumInputs("eafInputsContainer", 'eaf', room.eaf);
+            buildSpectrumInputs("bothInputsContainer", 'both', room.both);
+
+            updateCalculatedOutputs(room);
+            renderTable();
+        }
+
+        function updateStatusField(property, value) {
+            const room = dataset.find(r => r.id === selectedRoomId);
+            if (room) {
+                room[property] = value === "" ? "" : parseInt(value) || 0;
+                renderTable();
+                triggerBackgroundAutoSync();
+            }
+        }
+
+        function buildSpectrumInputs(containerId, type, dataArray) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = "";
+            OCTAVE_BANDS.forEach((freq, idx) => {
+                const div = document.createElement("div");
+                div.className = "bg-slate-900 border border-slate-800 p-1 rounded text-center";
+                div.innerHTML = `
+                    <div class="text-[8px] text-slate-500 font-mono font-bold">${freq}Hz</div>
+                    <input type="number" step="0.1" value="${dataArray[idx] || ''}" placeholder="0" 
+                        class="w-full text-center bg-transparent text-xs text-white focus:outline-none focus:text-sky-400 font-mono"
+                        oninput="updateSpectrumValue(${selectedRoomId}, '${type}', ${idx}, this.value)">
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function updateSpectrumValue(roomId, type, bandIdx, value) {
+            const room = dataset.find(r => r.id === roomId);
+            if (room) {
+                room[type][bandIdx] = value === "" ? 0 : parseFloat(value) || 0;
+                updateCalculatedOutputs(room);
+                renderTable(); 
+                triggerBackgroundAutoSync(); 
+            }
+        }
+
+        // ==========================================
+        // NEW AMENDMENT: RESET SPECTRUM TO 0 FUNCTION
+        // ==========================================
+        function clearSpectrum(type) {
+            if (!selectedRoomId) return;
+            const room = dataset.find(r => r.id === selectedRoomId);
+            if (room && room[type]) {
+                // Wipe all 8 entries down to 0
+                room[type] = [0, 0, 0, 0, 0, 0, 0, 0];
+                
+                // Track dynamic layout IDs
+                let containerId = "";
+                if (type === 'bg') containerId = "bgInputsContainer";
+                if (type === 'ahu') containerId = "ahuInputsContainer";
+                if (type === 'eaf') containerId = "eafInputsContainer";
+                if (type === 'both') containerId = "bothInputsContainer";
+                
+                // Re-build empty interface grids
+                buildSpectrumInputs(containerId, type, room[type]);
+                
+                // Synchronize calculations and push changes to cloud sheet
+                updateCalculatedOutputs(room);
+                renderTable();
+                triggerBackgroundAutoSync();
+            }
+        }
+
+        function updateCalculatedOutputs(room) {
+            const bgNC = calculateNCOfSpectrum(room.bg);
+            const ahuNC = calculateNCOfSpectrum(room.ahu);
+            const eafNC = calculateNCOfSpectrum(room.eaf);
+            const bothNC = calculateNCOfSpectrum(room.both);
+
+            document.getElementById("calcBgNC").innerText = bgNC > 0 ? `NC ${bgNC}` : "NC --";
+            document.getElementById("calcAhuNC").innerText = ahuNC > 0 ? `NC ${ahuNC}` : "NC --";
+            document.getElementById("calcEafNC").innerText = eafNC > 0 ? `NC ${eafNC}` : "NC --";
+            
+            const mainOut = document.getElementById("inspectCombinedOut");
+            mainOut.innerText = bothNC > 0 ? `NC ${bothNC}` : "NC --";
+
+            const badge = document.getElementById("inspectStatusBadge");
+            if (bothNC === 0) {
+                badge.innerText = "NO FIELD DATA";
+                badge.className = "px-2 py-0.5 rounded text-[9px] font-extrabold bg-slate-800 text-slate-400 border border-slate-700";
+                mainOut.className = "text-2xl font-black text-slate-500 font-mono";
+            } else if (bothNC <= room.ncRequirement) {
+                badge.innerText = "PASS";
+                badge.className = "px-2 py-0.5 rounded text-[9px] font-extrabold bg-emerald-950 text-emerald-400 border border-emerald-800/60";
+                mainOut.className = "text-2xl font-black text-emerald-400 font-mono";
+            } else {
+                badge.innerText = "EXCEEDED";
+                badge.className = "px-2 py-0.5 rounded text-[9px] font-extrabold bg-rose-950 text-rose-400 border border-rose-800/60";
+                mainOut.className = "text-2xl font-black text-rose-400 font-mono";
+            }
+        }
+
+        function openModal() {
+            document.getElementById("addRoomModal").classList.remove("hidden");
+        }
+
+        function closeModal() {
+            document.getElementById("addRoomModal").classList.add("hidden");
+            document.getElementById("addRoomForm").reset();
+        }
+
+        function handleAddNewRoom(event) {
+            event.preventDefault();
+            
+            const newId = dataset.length > 0 ? Math.max(...dataset.map(d => d.id)) + 1 : 1;
+            const ahuStatusVal = document.getElementById("newAhuStatus").value;
+            const eafStatusVal = document.getElementById("newEafStatus").value;
+            
+            const newRoom = {
+                id: newId,
+                floor: document.getElementById("newFloor").value,
+                roomCode: document.getElementById("newCode").value,
+                department: document.getElementById("newDept").value,
+                roomName: document.getElementById("newName").value,
+                ahuName: document.getElementById("newAhu").value,
+                ahuStatus: ahuStatusVal === "" ? "" : parseInt(ahuStatusVal) || 0,
+                eafName: document.getElementById("newEaf").value,
+                eafStatus: eafStatusVal === "" ? "" : parseInt(eafStatusVal) || 0,
+                ncRequirement: parseInt(document.getElementById("newTarget").value) || 40,
+                bg: [0,0,0,0,0,0,0,0], ahu: [0,0,0,0,0,0,0,0], eaf: [0,0,0,0,0,0,0,0], both: [0,0,0,0,0,0,0,0]
+            };
+
+            dataset.push(newRoom);
+            updateFloorFilter();
+            closeModal();
+            renderTable();
+            
+            selectRoom(newId);
+            triggerBackgroundAutoSync(); 
+            
+            const tableContainer = document.querySelector(".custom-scrollbar");
+            if(tableContainer) {
+                setTimeout(() => { tableContainer.scrollTop = tableContainer.scrollHeight; }, 100);
+            }
+        }
+
+        async function syncToSheets(isBackgroundAutoSave = false) {
+            const btn = document.getElementById("syncBtn");
+            
+            if (!isBackgroundAutoSave) {
+                btn.innerHTML = `<svg class="animate-spin -ml-1 mr-2 h-3.5 w-3.5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Syncing...`;
+            } else {
+                btn.innerHTML = `<svg class="animate-spin -ml-1 mr-2 h-3.5 w-3.5 text-amber-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Auto Saving...`;
+            }
+            
+            try {
+                const response = await fetch(GOOGLE_WEB_APP_URL, {
+                    method: 'POST',
+                    body: JSON.stringify(dataset)
+                });
+                
+                const result = await response.json();
+                
+                if (result.status === "success") {
+                    btn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> Synced!`;
+                    btn.className = "px-3 py-1.5 text-xs font-bold bg-emerald-600 text-white border border-emerald-500 rounded-md transition-all flex items-center gap-1.5";
+                } else {
+                    throw new Error("API structural mismatch fault");
+                }
+            } catch (error) {
+                console.error("Sync interface operational error:", error);
+                btn.innerHTML = `Sync Error!`;
+                btn.className = "px-3 py-1.5 text-xs font-bold bg-rose-600 text-white border border-rose-500 rounded-md transition-all flex items-center gap-1.5";
+            }
+
+            setTimeout(() => {
+                btn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg> Saved to Sheets`;
+                btn.className = "px-3 py-1.5 text-xs font-bold bg-emerald-900/50 text-emerald-400 hover:bg-emerald-900/80 border border-emerald-800 rounded-md transition-all flex items-center gap-1.5";
+            }, 2000);
+        }
+
+        window.onload = () => { fetchInitialData(); };
+    </script>
+</body>
+</html>
